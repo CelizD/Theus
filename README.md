@@ -75,3 +75,11 @@ pytest -v tests/
 - **Activos críticos**: `autonomy_level <= 1` forzado por regla de negocio y `CHECK` de Postgres.
 - **Auditoría inmutable**: `agent_decisions` bloquea `UPDATE` y `DELETE` mediante trigger de Postgres.
 - **WorkOrders de agente**: trigger en `work_orders` rechaza cualquier `INSERT` de `AGENT` cuyo estado sea distinto de `PENDING_APPROVAL`.
+
+## Licencia
+
+Este proyecto se distribuye bajo la licencia **PolyForm Noncommercial License 1.0.0** ([LICENSE](./LICENSE)).
+
+- **Permitido**: uso personal, evaluación, investigación, educación y proyectos sin fines de lucro.
+- **No permitido sin licencia comercial**: uso comercial, reventa, operación productiva con fines de lucro o prestación de servicios comerciales basados en este software.
+- **Licenciamiento comercial**: contactar a Vorantheus / CelizD.
