@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vorantheus.com/autopilot/agent-decision.v1.json",
+  "title": "AgentDecision",
+  "description": "Immutable decision emitted by the agent pipeline, subject to 3-level validation before any QSS write.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "decision_id",
+    "run_id",
+    "alarm_id",
+    "asset_id",
+    "asset_criticality",
+    "mode",
+    "autonomy_level",
+    "agent_name",
+    "diagnosis",
+    "confidence",
+    "evidence",
+    "requires_shutdown",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "decision_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "alarm_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "asset_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "asset_criticality": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["SUGGEST_ONLY", "PENDING_APPROVAL", "SHADOW"],
+      "description": "MVP only supports suggest-only, pending-approval, and shadow modes."
+    },
+    "autonomy_level": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "0=read-only/suggest, 1=propose WO PENDING_APPROVAL, 2=conditional (never 3 in MVP)."
+    },
+    "agent_name": {
+      "type": "string",
+      "enum": [
+        "DIAGNOSTIC_AGENT",
+        "RUL_AGENT",
+        "SPARE_PARTS_AGENT",
+        "SCHEDULING_AGENT",
+        "SUPERVISOR_AGENT"
+      ]
+    },
+    "diagnosis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["failure_mode_code", "summary", "recommended_action"],
+      "properties": {
+        "failure_mode_code": {
+          "type": "string",
+          "pattern": "^FM-[A-Z0-9]{2,8}-[0-9]{3}$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "root_cause_hypothesis": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "recommended_action": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        }
+      }
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_type", "source_id", "excerpt"],
+        "properties": {
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "ALARM",
+              "HISTORICAL_WO",
+              "MANUAL_DOC",
+              "TELEMETRY",
+              "SENSOR_SPECTRUM"
+            ]
+          },
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "excerpt": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 1000
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "rul_estimate": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["p10_hours", "p50_hours", "p90_hours", "method"],
+      "properties": {
+        "p10_hours": { "type": "number", "minimum": 0 },
+        "p50_hours": { "type": "number", "minimum": 0 },
+        "p90_hours": { "type": "number", "minimum": 0 },
+        "method": {
+          "type": "string",
+          "enum": ["WEIBULL", "HISTORICAL_MTBF", "HYBRID"]
+        }
+      }
+    },
+    "requires_shutdown": {
+      "type": "boolean"
+    },
+    "spare_parts": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part_code", "quantity", "in_stock"],
+        "properties": {
+          "part_code": { "type": "string", "minLength": 2, "maxLength": 64 },
+          "description": { "type": "string", "maxLength": 160 },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "in_stock": { "type": "boolean" },
+          "available_qty": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "proposed_work_order": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["idempotency_key", "status", "priority", "title", "description"],
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "const": "PENDING_APPROVAL",
+          "description": "Hard rule: an agent can ONLY propose a WorkOrder in PENDING_APPROVAL."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH", "EMERGENCY"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vorantheus.com/autopilot/alarm.v1.json",
+  "title": "Alarm",
+  "description": "Anomaly or threshold breach emitted by alarm-service with a full signal_snapshot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "alarm_id",
+    "asset_id",
+    "severity",
+    "rule_type",
+    "rule_name",
+    "triggered_at",
+    "signal_snapshot",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "alarm_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "asset_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["INFO", "WARNING", "HIGH", "CRITICAL"]
+    },
+    "rule_type": {
+      "type": "string",
+      "enum": ["THRESHOLD", "DELTA_SIGMA", "WINDOW"]
+    },
+    "rule_name": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "triggered_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["OPEN", "ACKNOWLEDGED", "IN_REVIEW", "CLOSED"]
+    },
+    "signal_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["window_seconds", "readings"],
+      "properties": {
+        "window_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "readings": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": ["value", "unit"],
+            "properties": {
+              "value": { "type": "number" },
+              "unit": { "type": "string" },
+              "baseline_mean": { "type": "number" },
+              "baseline_std": { "type": "number" },
+              "z_score": { "type": "number" },
+              "threshold": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

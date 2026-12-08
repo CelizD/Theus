@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "code": "FM-BRG-001",
+  "name": "Desgaste severo de rodamiento lado acople (DE)",
+  "asset_type": "CENTRIFUGAL_PUMP",
+  "iso_14224_code": "BEA-WEA",
+  "symptoms": [
+    "Incremento sostenido de vibración RMS > 7.1 mm/s",
+    "Aumento de temperatura en chumacera DE > 85 C"
+  ],
+  "recommended_actions": [
+    "Programar reemplazo de rodamiento SKF-6308-2Z"
+  ],
+  "default_spare_parts": ["SKF-6308-2Z"],
+  "requires_shutdown": true,
+  "active": true
+}

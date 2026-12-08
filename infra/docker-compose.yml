@@ -1,0 +1,266 @@
+name: vorantheus-autopilot
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg16
+    container_name: vorantheus-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vorantheus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vorantheus_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-vorantheus_autopilot}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./postgres/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./postgres/02_seed_pilot.sql:/docker-entrypoint-initdb.d/02_seed_pilot.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vorantheus} -d ${POSTGRES_DB:-vorantheus_autopilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: vorantheus-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: vorantheus-mosquitto
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+      - "${MQTT_WS_PORT:-9001}:9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+
+  validation-service:
+    build:
+      context: ..
+      dockerfile: services/validation-service/Dockerfile
+    container_name: vorantheus-validation-service
+    environment:
+      SCHEMAS_DIR: /app/packages/schemas
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${VALIDATION_SERVICE_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  audit-service:
+    build:
+      context: ..
+      dockerfile: services/audit-service/Dockerfile
+    container_name: vorantheus-audit-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      validation-service:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vorantheus}:${POSTGRES_PASSWORD:-vorantheus_dev_password}@postgres:5432/${POSTGRES_DB:-vorantheus_autopilot}
+      VALIDATION_SERVICE_URL: http://validation-service:8001
+      SCHEMAS_DIR: /app/packages/schemas
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${AUDIT_SERVICE_PORT:-8002}:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  alarm-service:
+    build:
+      context: ..
+      dockerfile: services/alarm-service/Dockerfile
+    container_name: vorantheus-alarm-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vorantheus}:${POSTGRES_PASSWORD:-vorantheus_dev_password}@postgres:5432/${POSTGRES_DB:-vorantheus_autopilot}
+      SCHEMAS_DIR: /app/packages/schemas
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${ALARM_SERVICE_PORT:-8004}:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ingest-api:
+    build:
+      context: ..
+      dockerfile: services/ingest-api/Dockerfile
+    container_name: vorantheus-ingest-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+      alarm-service:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vorantheus}:${POSTGRES_PASSWORD:-vorantheus_dev_password}@postgres:5432/${POSTGRES_DB:-vorantheus_autopilot}
+      ALARM_SERVICE_URL: http://alarm-service:8004
+      ENABLE_MQTT: "true"
+      MQTT_BROKER_HOST: mosquitto
+      MQTT_BROKER_PORT: "1883"
+      MQTT_TOPIC: "vorantheus/+/telemetry"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${INGEST_API_PORT:-8003}:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qss-connector:
+    build:
+      context: ..
+      dockerfile: services/qss-connector/Dockerfile
+    container_name: vorantheus-qss-connector
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vorantheus}:${POSTGRES_PASSWORD:-vorantheus_dev_password}@postgres:5432/${POSTGRES_DB:-vorantheus_autopilot}
+      SCHEMAS_DIR: /app/packages/schemas
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${QSS_CONNECTOR_PORT:-8007}:8007"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8007/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  agent-orchestrator:
+    build:
+      context: ..
+      dockerfile: services/agent-orchestrator/Dockerfile
+    container_name: vorantheus-agent-orchestrator
+    depends_on:
+      audit-service:
+        condition: service_healthy
+      qss-connector:
+        condition: service_healthy
+    environment:
+      AUDIT_SERVICE_URL: http://audit-service:8002
+      QSS_CONNECTOR_URL: http://qss-connector:8007
+      SCHEMAS_DIR: /app/packages/schemas
+      SHADOW_MODE: ${SHADOW_MODE:-true}
+      CANARY_PERCENTAGE: ${CANARY_PERCENTAGE:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${AGENT_ORCHESTRATOR_PORT:-8005}:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dashboard-api:
+    build:
+      context: ..
+      dockerfile: services/dashboard-api/Dockerfile
+    container_name: vorantheus-dashboard-api
+    depends_on:
+      audit-service:
+        condition: service_healthy
+      alarm-service:
+        condition: service_healthy
+      qss-connector:
+        condition: service_healthy
+    environment:
+      AUDIT_SERVICE_URL: http://audit-service:8002
+      ALARM_SERVICE_URL: http://alarm-service:8004
+      QSS_CONNECTOR_URL: http://qss-connector:8007
+      CORS_ORIGINS: "http://localhost:3000"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "${DASHBOARD_API_PORT:-8006}:8006"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8006/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dashboard-web:
+    build:
+      context: ..
+      dockerfile: web/dashboard/Dockerfile
+    container_name: vorantheus-dashboard-web
+    depends_on:
+      dashboard-api:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_DASHBOARD_API_URL: http://localhost:${DASHBOARD_API_PORT:-8006}
+    ports:
+      - "${DASHBOARD_WEB_PORT:-3000}:3000"
+
+  # Observability & Evidence Storage (enable with: docker compose -f infra/docker-compose.yml --profile observability up -d)
+  minio:
+    image: minio/minio:latest
+    container_name: vorantheus-minio
+    profiles: ["observability"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-vorantheus}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-vorantheus_dev_minio}
+    ports:
+      - "9000:9000"
+      - "9091:9001"
+    volumes:
+      - minio_data:/data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: vorantheus-otel-collector
+    profiles: ["observability"]
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./observability/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+  loki:
+    image: grafana/loki:3.1.0
+    container_name: vorantheus-loki
+    profiles: ["observability"]
+    ports:
+      - "3100:3100"
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: vorantheus-grafana
+    profiles: ["observability"]
+    depends_on:
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-vorantheus_dev}
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  pg_data:
+  mosquitto_data:
+  minio_data:
+  grafana_data:

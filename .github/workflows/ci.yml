@@ -1,0 +1,41 @@
+name: CI — Vorantheus Autopilot
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  test-python-and-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e packages/shared-rules
+          pip install -r services/validation-service/requirements.txt
+          pip install -r services/audit-service/requirements.txt
+          pip install -r services/ingest-api/requirements.txt
+          pip install -r services/alarm-service/requirements.txt
+          pip install -r services/agent-orchestrator/requirements.txt
+          pip install -r services/dashboard-api/requirements.txt
+          pip install -r services/qss-connector/requirements.txt
+          pip install pytest
+
+      - name: Run contract, validation, and audit-service tests
+        run: pytest -v tests/
+
+  validate-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose configuration
+        run: docker compose -f infra/docker-compose.yml config -q

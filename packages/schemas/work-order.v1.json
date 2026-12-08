@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vorantheus.com/autopilot/work-order.v1.json",
+  "title": "WorkOrder",
+  "description": "Maintenance WorkOrder managed in QSS. Agents may only create WOs in PENDING_APPROVAL.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "work_order_id",
+    "idempotency_key",
+    "asset_id",
+    "alarm_id",
+    "decision_id",
+    "status",
+    "created_by_actor",
+    "priority",
+    "title",
+    "description",
+    "failure_mode_code",
+    "requires_shutdown",
+    "created_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "work_order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "qss_external_id": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "asset_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "alarm_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decision_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "PENDING_APPROVAL",
+        "APPROVED",
+        "REJECTED",
+        "IN_PROGRESS",
+        "COMPLETED",
+        "CANCELLED"
+      ]
+    },
+    "created_by_actor": {
+      "type": "string",
+      "enum": ["AGENT", "HUMAN"]
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "EMERGENCY"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 160
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000
+    },
+    "failure_mode_code": {
+      "type": "string",
+      "pattern": "^FM-[A-Z0-9]{2,8}-[0-9]{3}$"
+    },
+    "requires_shutdown": {
+      "type": "boolean"
+    },
+    "spare_parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["part_code", "quantity", "in_stock"],
+        "properties": {
+          "part_code": { "type": "string", "minLength": 2, "maxLength": 64 },
+          "description": { "type": "string", "maxLength": 160 },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "in_stock": { "type": "boolean" },
+          "available_qty": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "scheduled_window": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["start_at", "end_at"],
+      "properties": {
+        "start_at": { "type": "string", "format": "date-time" },
+        "end_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "approved_by": {
+      "type": ["string", "null"],
+      "maxLength": 120
+    },
+    "approved_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "rejection_reason": {
+      "type": ["string", "null"],
+      "maxLength": 1000
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
