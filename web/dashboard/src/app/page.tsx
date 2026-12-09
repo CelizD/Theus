@@ -71,6 +71,14 @@ type Summary = {
   approved_work_orders: number;
 };
 
+type PilotMetrics = {
+  reviewed_work_orders: number;
+  planner_acceptance_rate: number;
+  estimated_downtime_hours_saved: number;
+  shadow_low_risk_agreement_rate: number;
+  ready_for_canary: boolean;
+};
+
 const API_BASE =
   process.env.NEXT_PUBLIC_DASHBOARD_API_URL || "http://localhost:8006";
 
@@ -87,6 +95,7 @@ export default function PlannerDashboardPage() {
     pending_work_orders: 0,
     approved_work_orders: 0,
   });
+  const [pilot, setPilot] = useState<PilotMetrics | null>(null);
   const [plannerName, setPlannerName] = useState("planificador.planta@vorantheus.com");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [busyDecisionId, setBusyDecisionId] = useState<string | null>(null);
@@ -95,10 +104,11 @@ export default function PlannerDashboardPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [decRes, sumRes, woRes] = await Promise.all([
+      const [decRes, sumRes, woRes, pilotRes] = await Promise.all([
         fetch(`${API_BASE}/v1/agent-decisions`),
         fetch(`${API_BASE}/v1/summary`),
         fetch(`${API_BASE}/v1/work-orders`),
+        fetch(`${API_BASE}/v1/pilot-metrics`),
       ]);
       if (!decRes.ok || !sumRes.ok) {
         throw new Error("No se pudo consultar dashboard-api");
@@ -115,6 +125,9 @@ export default function PlannerDashboardPage() {
           map[wo.decision_id] = wo;
         }
         setWorkOrdersByDecision(map);
+      }
+      if (pilotRes.ok) {
+        setPilot(await pilotRes.json());
       }
       setError(null);
     } catch (err) {
@@ -219,6 +232,29 @@ export default function PlannerDashboardPage() {
           </div>
         </div>
       </section>
+
+      {pilot && (
+        <section className="kpis" style={{ marginTop: -12 }}>
+          <div className="kpi">
+            <div className="kpi-label">Tasa de Aceptación (Piloto)</div>
+            <div className="kpi-value" style={{ color: "var(--accent)" }}>
+              {(pilot.planner_acceptance_rate * 100).toFixed(0)}%
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">Coincidencia Sombra</div>
+            <div className="kpi-value">
+              {(pilot.shadow_low_risk_agreement_rate * 100).toFixed(0)}%
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">Horas de Paro Evitadas (est.)</div>
+            <div className="kpi-value" style={{ color: "var(--ok)" }}>
+              {pilot.estimated_downtime_hours_saved}h
+            </div>
+          </div>
+        </section>
+      )}
 
       {loading && <div className="empty">Cargando decisiones desde {API_BASE}...</div>}
       {error && (

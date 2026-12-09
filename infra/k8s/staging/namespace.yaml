@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vorantheus-staging
+  labels:
+    app.kubernetes.io/part-of: vorantheus-autopilot
+    environment: staging

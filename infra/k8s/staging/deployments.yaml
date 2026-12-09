@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-orchestrator
+  namespace: vorantheus-staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: agent-orchestrator
+  template:
+    metadata:
+      labels:
+        app: agent-orchestrator
+    spec:
+      containers:
+        - name: agent-orchestrator
+          image: ghcr.io/celizd/theus/agent-orchestrator:latest
+          ports:
+            - containerPort: 8005
+          envFrom:
+            - configMapRef:
+                name: autopilot-config
+          env:
+            - name: QSS_AGENT_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: autopilot-secrets
+                  key: qss-agent-service-token
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8005
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent-orchestrator
+  namespace: vorantheus-staging
+spec:
+  selector:
+    app: agent-orchestrator
+  ports:
+    - port: 8005
+      targetPort: 8005
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard-api
+  namespace: vorantheus-staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dashboard-api
+  template:
+    metadata:
+      labels:
+        app: dashboard-api
+    spec:
+      containers:
+        - name: dashboard-api
+          image: ghcr.io/celizd/theus/dashboard-api:latest
+          ports:
+            - containerPort: 8006
+          envFrom:
+            - configMapRef:
+                name: autopilot-config
+          env:
+            - name: PLANNER_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: autopilot-secrets
+                  key: planner-jwt-secret
+            - name: QSS_PLANNER_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: autopilot-secrets
+                  key: qss-planner-service-token
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8006
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard-api
+  namespace: vorantheus-staging
+spec:
+  selector:
+    app: dashboard-api
+  ports:
+    - port: 8006
+      targetPort: 8006
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard-web
+  namespace: vorantheus-staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dashboard-web
+  template:
+    metadata:
+      labels:
+        app: dashboard-web
+    spec:
+      containers:
+        - name: dashboard-web
+          image: ghcr.io/celizd/theus/dashboard-web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_DASHBOARD_API_URL
+              value: "https://autopilot-staging.vorantheus.com/api"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard-web
+  namespace: vorantheus-staging
+spec:
+  selector:
+    app: dashboard-web
+  ports:
+    - port: 3000
+      targetPort: 3000

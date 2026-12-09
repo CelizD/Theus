@@ -71,5 +71,155 @@ INSERT INTO failure_modes (
     '["Tomar muestra de aceite y verificar nivel", "Re-lubricar según especificación OEM sin parada"]'::jsonb,
     '["OIL-ISO-VG68"]'::jsonb,
     FALSE
+),
+(
+    'FM-BRG-006',
+    'Desgaste de rodamiento lado libre (NDE)',
+    'CENTRIFUGAL_PUMP',
+    'BEA-WEA',
+    '["Vibración elevada en sensor NDE > 7.1 mm/s", "Ruido metálico en carcasa trasera"]'::jsonb,
+    '["Programar reemplazo de rodamiento NDE", "Verificar holgura axial de eje"]'::jsonb,
+    '["SKF-6307-2Z"]'::jsonb,
+    TRUE
+),
+(
+    'FM-SEL-007',
+    'Fuga o desgaste de sello mecánico',
+    'CENTRIFUGAL_PUMP',
+    'SEA-LEA',
+    '["Incremento térmico localizado en caja de sello", "Goteo visible o pérdida de presión de barrera"]'::jsonb,
+    '["Inspeccionar plan API de sello", "Reemplazar cartucho de sello mecánico"]'::jsonb,
+    '["SEAL-MEC-40"]'::jsonb,
+    TRUE
+),
+(
+    'FM-LOO-008',
+    'Soltura mecánica en base o pernos de anclaje',
+    'CENTRIFUGAL_PUMP',
+    'MEC-LOO',
+    '["Múltiples armónicos 1X, 2X, 3X, 4X en dirección vertical", "Vibración direccional en base"]'::jsonb,
+    '["Verificar torque de pernos de anclaje", "Inspeccionar grout y planitud de base"]'::jsonb,
+    '["BOLT-M16-88"]'::jsonb,
+    FALSE
+),
+(
+    'FM-BFT-009',
+    'Eje flexionado o deformado',
+    'CENTRIFUGAL_PUMP',
+    'SHA-BEN',
+    '["Alta vibración axial 1X con diferencia de fase de 180 grados", "Desgaste prematuro de sellos"]'::jsonb,
+    '["Medir run-out de eje con reloj comparador", "Reemplazar o rectificar eje"]'::jsonb,
+    '["SHAFT-CPT40"]'::jsonb,
+    TRUE
+),
+(
+    'FM-IMP-010',
+    'Erosión o desgaste de anillos de desgaste del impulsor',
+    'CENTRIFUGAL_PUMP',
+    'IMP-WEA',
+    '["Pérdida progresiva de presión de descarga", "Aumento de vibración a frecuencia de paso de álabes (BPF)"]'::jsonb,
+    '["Evaluar curva hidráulica", "Programar reemplazo de anillos de desgaste"]'::jsonb,
+    '["RING-WEAR-40"]'::jsonb,
+    TRUE
+),
+(
+    'FM-CPL-011',
+    'Fatiga o fractura del elemento flexible de acople',
+    'CENTRIFUGAL_PUMP',
+    'CPL-FAI',
+    '["Golpeteo intermitente en arranque", "Picos de vibración 2X y 3X en ambos lados del acople"]'::jsonb,
+    '["Inspección estroboscópica del acople", "Reemplazar inserto elastomérico"]'::jsonb,
+    '["CPL-ELAST-110"]'::jsonb,
+    TRUE
+),
+(
+    'FM-RES-012',
+    'Resonancia estructural de tubería o soporte',
+    'CENTRIFUGAL_PUMP',
+    'STR-RES',
+    '["Pico agudo de vibración sensible a pequeños cambios de RPM", "Amplificación en brida de descarga"]'::jsonb,
+    '["Realizar prueba de impacto (bump test)", "Reforzar soportería de tubería"]'::jsonb,
+    '[]'::jsonb,
+    FALSE
+),
+(
+    'FM-REC-013',
+    'Recirculación interna por operación debajo de flujo mínimo',
+    'CENTRIFUGAL_PUMP',
+    'HYD-REC',
+    '["Vibración subsíncrona aleatoria < 1X", "Incremento de temperatura de carcasa"]'::jsonb,
+    '["Verificar válvula de flujo mínimo", "Ajustar punto de operación con operaciones"]'::jsonb,
+    '[]'::jsonb,
+    FALSE
+),
+(
+    'FM-AIR-014',
+    'Ingreso de aire o gas en línea de succión',
+    'CENTRIFUGAL_PUMP',
+    'HYD-AIR',
+    '["Oscilación de corriente de motor", "Fluctuación de caudal y vibración errática"]'::jsonb,
+    '["Revisar empaquetaduras y bridas de succión", "Purgar línea de succión"]'::jsonb,
+    '["GSK-DN100"]'::jsonb,
+    FALSE
+),
+(
+    'FM-MOT-015',
+    'Desbalanceo de fases o caída de voltaje en motor',
+    'ELECTRIC_MOTOR',
+    'ELC-UNB',
+    '["Pico de vibración a 2x frecuencia de línea (120 Hz)", "Aumento de corriente y temperatura de estator"]'::jsonb,
+    '["Medir desbalanceo de fases con analizador de calidad eléctrica", "Revisar conexiones en caja de bornes"]'::jsonb,
+    '[]'::jsonb,
+    FALSE
+),
+(
+    'FM-MOT-016',
+    'Barras de rotor rotas o agrietadas',
+    'ELECTRIC_MOTOR',
+    'ROT-BAR',
+    '["Bandas laterales de frecuencia de paso de polos alrededor de 1X", "Modulación de corriente de motor"]'::jsonb,
+    '["Ejecutar análisis MCSA (firma de corriente)", "Programar cambio de motor"]'::jsonb,
+    '["MTR-30KW-4P"]'::jsonb,
+    TRUE
+),
+(
+    'FM-MOT-017',
+    'Excentricidad de entrehierro en estator/rotor',
+    'ELECTRIC_MOTOR',
+    'ELC-ECC',
+    '["Vibración a 2x frecuencia de línea que desaparece al desenergizar", "Calentamiento asimétrico"]'::jsonb,
+    '["Inspección eléctrica y termográfica", "Verificar alojamientos de rodamientos"]'::jsonb,
+    '["SKF-6308-2Z"]'::jsonb,
+    TRUE
+),
+(
+    'FM-MOT-018',
+    'Obstrucción de ventilación y sobrecalentamiento de motor',
+    'ELECTRIC_MOTOR',
+    'THE-OVH',
+    '["Temperatura de carcasa y rodamientos elevada sin cambio de vibración", "Aletas de enfriamiento sucias"]'::jsonb,
+    '["Limpiar rejilla y aletas de ventilación", "Verificar giro de ventilador"]'::jsonb,
+    '[]'::jsonb,
+    FALSE
+),
+(
+    'FM-GBX-019',
+    'Desgaste de dientes de engranaje (pitting/spalling)',
+    'GEARBOX',
+    'GEA-WEA',
+    '["Aumento de amplitud en frecuencia de engrane (GMF) con bandas laterales", "Partículas metálicas en aceite"]'::jsonb,
+    '["Análisis ferrogáfico de aceite", "Inspección boroscópica de dientes"]'::jsonb,
+    '["OIL-ISO-VG220"]'::jsonb,
+    TRUE
+),
+(
+    'FM-SEN-020',
+    'Falla o desprendimiento de sensor de vibración/temperatura',
+    'CENTRIFUGAL_PUMP',
+    'INS-FAI',
+    '["Lectura congelada, cero absoluto o saturación súbita fuera de rango físico", "Calidad de señal BAD/UNCERTAIN"]'::jsonb,
+    '["Inspeccionar montaje y cableado del sensor", "Recalibrar o reemplazar sensor sin detener el activo"]'::jsonb,
+    '["SENS-VIB-420"]'::jsonb,
+    FALSE
 )
 ON CONFLICT (code) DO NOTHING;

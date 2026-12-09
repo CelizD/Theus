@@ -8,6 +8,7 @@ from uuid import uuid4
 from vorantheus_rules import SchemaRegistry, run_validation_pipeline
 
 from .knowledge import FAILURE_MODE_CATALOG, QSS_HISTORICAL_WOS
+from .llm_client import DiagnosticLLMClient
 
 _registry = SchemaRegistry()
 
@@ -67,7 +68,10 @@ def _extract_sensor_values(alarm: dict[str, Any]) -> tuple[float | None, float |
     return vib_val, temp_val, excerpt
 
 
-def run_diagnostic_agent_node(state: AgentGraphState) -> AgentGraphState:
+def run_diagnostic_agent_node(
+    state: AgentGraphState,
+    llm_client: DiagnosticLLMClient | None = None,
+) -> AgentGraphState:
     """Agent 1: Diagnostic Agent — maps signal_snapshot to FailureMode + dual evidence."""
     alarm = state.alarm
     vib_val, temp_val, signal_excerpt = _extract_sensor_values(alarm)
@@ -75,7 +79,31 @@ def run_diagnostic_agent_node(state: AgentGraphState) -> AgentGraphState:
     state.temp_val = temp_val
     state.signal_excerpt = signal_excerpt
 
-    if (vib_val is not None and vib_val >= 7.1) and (temp_val is not None and temp_val >= 80.0):
+    client = llm_client or DiagnosticLLMClient()
+    llm_result: dict[str, Any] | None = None
+    if client.enabled:
+        try:
+            llm_result = client.diagnose(
+                alarm=alarm,
+                failure_modes=FAILURE_MODE_CATALOG,
+                historical_evidence=QSS_HISTORICAL_WOS,
+            )
+        except Exception:  # noqa: BLE001
+            # Safe-default degradation: force low confidence so Level 2/3 blocks QSS write
+            fm_code = "FM-BRG-001"
+            confidence = 0.0
+            hypothesis = "LLM no disponible o salida inválida; escalado a revisión humana."
+            llm_result = {
+                "failure_mode_code": fm_code,
+                "confidence": confidence,
+                "hypothesis": hypothesis,
+            }
+
+    if llm_result is not None:
+        fm_code = str(llm_result["failure_mode_code"])
+        confidence = float(llm_result["confidence"])
+        hypothesis = str(llm_result.get("hypothesis") or "Diagnóstico asistido por LLM.")
+    elif (vib_val is not None and vib_val >= 7.1) and (temp_val is not None and temp_val >= 80.0):
         fm_code = "FM-BRG-001"
         confidence = 0.89
         hypothesis = "Fatiga avanzada en pista de rodamiento DE evidenciada por vibración RMS elevada y alza térmica simultánea."
@@ -133,8 +161,8 @@ def run_rul_agent_node(state: AgentGraphState) -> AgentGraphState:
 
 def run_spare_parts_agent_node(state: AgentGraphState) -> AgentGraphState:
     """Agent 3: Spare Parts Agent — resolves required parts and stock availability."""
-    fm = FAILURE_MODE_CATALOG[state.failure_mode_code]
-    state.spare_parts = [dict(p) for p in fm["default_spare_parts"]]
+    fm = FAILURE_MODE_CATALOG.get(state.failure_mode_code)
+    state.spare_parts = [dict(p) for p in fm["default_spare_parts"]] if fm else []
     state.trace.append("spare_parts_agent")
     return state
 
@@ -160,7 +188,14 @@ def run_supervisor_agent_node(state: AgentGraphState) -> AgentGraphState:
     Agent 5: Supervisor Agent — consolidates all 4 agents, enforces operational policies
     (e.g. no Friday shutdown without redundancy), and builds the final AgentDecision.
     """
-    fm = FAILURE_MODE_CATALOG[state.failure_mode_code]
+    fm = FAILURE_MODE_CATALOG.get(
+        state.failure_mode_code,
+        {
+            "name": "Modo de falla no catalogado",
+            "requires_shutdown": False,
+            "recommended_action": "Escalar a ingeniería de confiabilidad para revisión manual.",
+        },
+    )
     requires_shutdown = bool(fm["requires_shutdown"])
 
     # Policy: No Friday shutdown without redundancy -> move to Monday 08:00 UTC
@@ -282,6 +317,7 @@ def execute_diagnostic_pipeline(
     mode: str = "SUGGEST_ONLY",
     autonomy_level: int = 0,
     reference_time: datetime | None = None,
+    llm_client: DiagnosticLLMClient | None = None,
 ) -> AgentGraphState:
     """Executes the full 5-agent reliability pipeline + 3-level validation."""
     state = AgentGraphState(
@@ -293,7 +329,7 @@ def execute_diagnostic_pipeline(
         autonomy_level=autonomy_level,
         reference_time=reference_time or datetime.now(timezone.utc),
     )
-    state = run_diagnostic_agent_node(state)
+    state = run_diagnostic_agent_node(state, llm_client=llm_client)
     state = run_rul_agent_node(state)
     state = run_spare_parts_agent_node(state)
     state = run_scheduling_agent_node(state)
