@@ -11,6 +11,7 @@ from fastapi import FastAPI, Query, status
 
 from .db import TelemetryRepository, build_repository
 from .models import TelemetryBatch, TelemetryReading
+from .opcua_worker import OpcUaIngestWorker, load_node_mappings_from_env
 
 logger = logging.getLogger("ingest-api")
 
@@ -88,6 +89,7 @@ def _notify_alarm_service(readings: list[TelemetryReading]) -> list[dict[str, An
 def create_app(
     repository: TelemetryRepository | None = None,
     enable_mqtt: bool | None = None,
+    enable_opcua: bool | None = None,
     alarm_notifier: Callable[[list[TelemetryReading]], list[dict[str, Any]]] | None = None,
 ) -> FastAPI:
     repo = repository or build_repository()
@@ -95,12 +97,16 @@ def create_app(
     should_start_mqtt = (
         enable_mqtt if enable_mqtt is not None else os.getenv("ENABLE_MQTT", "false").lower() == "true"
     )
+    should_start_opcua = (
+        enable_opcua if enable_opcua is not None else os.getenv("ENABLE_OPCUA", "false").lower() == "true"
+    )
 
     mqtt_worker: MqttIngestWorker | None = None
+    opcua_worker: OpcUaIngestWorker | None = None
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        nonlocal mqtt_worker
+        nonlocal mqtt_worker, opcua_worker
         if should_start_mqtt:
             mqtt_worker = MqttIngestWorker(
                 broker_host=os.getenv("MQTT_BROKER_HOST", "mosquitto"),
@@ -109,9 +115,19 @@ def create_app(
                 on_reading=lambda r: (repo.insert_readings([r]), notify_fn([r])),
             )
             mqtt_worker.start()
+        if should_start_opcua:
+            opcua_worker = OpcUaIngestWorker(
+                endpoint_url=os.getenv("OPCUA_ENDPOINT_URL", "opc.tcp://localhost:4840/freeopcua/server/"),
+                nodes=load_node_mappings_from_env(),
+                on_readings=lambda batch: (repo.insert_readings(batch), notify_fn(batch)),
+                poll_interval_seconds=float(os.getenv("OPCUA_POLL_INTERVAL_SECONDS", "5.0")),
+            )
+            opcua_worker.start()
         yield
         if mqtt_worker is not None:
             mqtt_worker.stop()
+        if opcua_worker is not None:
+            await opcua_worker.stop()
 
     app = FastAPI(
         title="Vorantheus Ingest API",

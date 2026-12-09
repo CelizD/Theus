@@ -31,12 +31,59 @@ jobs:
           pip install -r services/qss-connector/requirements.txt
           pip install pytest
 
-      - name: Run contract, validation, and audit-service tests
+      - name: Run contract, validation, E2E, chaos, and regression tests
         run: pytest -v tests/
 
   validate-compose:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate docker-compose configuration
-        run: docker compose -f infra/docker-compose.yml config -q
+      - name: Validate docker-compose configuration (including observability profile)
+        run: docker compose -f infra/docker-compose.yml --profile observability config -q
+
+  build-and-push-images:
+    needs: [test-python-and-contracts, validate-compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: validation-service
+            dockerfile: services/validation-service/Dockerfile
+          - name: audit-service
+            dockerfile: services/audit-service/Dockerfile
+          - name: ingest-api
+            dockerfile: services/ingest-api/Dockerfile
+          - name: alarm-service
+            dockerfile: services/alarm-service/Dockerfile
+          - name: agent-orchestrator
+            dockerfile: services/agent-orchestrator/Dockerfile
+          - name: qss-connector
+            dockerfile: services/qss-connector/Dockerfile
+          - name: dashboard-api
+            dockerfile: services/dashboard-api/Dockerfile
+          - name: dashboard-web
+            dockerfile: web/dashboard/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/celizd/theus/${{ matrix.name }}:latest
+            ghcr.io/celizd/theus/${{ matrix.name }}:${{ github.sha }}
